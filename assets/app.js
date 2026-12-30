@@ -14,7 +14,11 @@ function initials(name){var p=String(name||'?').replace(/[^A-Za-z ]/g,'').split(
 function logoUrl(u){if(!u)return '';var s=String(u);
   s=s.replace(/^https?:\/\/(zq\.win007\.com|zq\.titan007\.com)/,'https://cfcdn.aifvfjuf56juh.cfd/zqwin007');
   return s.replace(/^http:\/\//,'https://');}
-function logoHtml(url,name,cls){var u=logoUrl(url);return '<span class="s8-logo-img '+(cls||'')+'" aria-hidden="true">'+esc(initials(name))+(u?'<img alt="" width="54" height="54" loading="lazy" decoding="async" referrerpolicy="origin" src="'+esc(u)+'" onerror="this.remove()">':'')+'</span>';}
+function logoFallback(u){var m=String(u||'').match(/Image\/[^?#]+/);return m?'https://zq.titan007.com/'+m[0]:'';}
+window.s8LogoError=function(img){var f=img.getAttribute('data-fallback');if(f&&img.src!==f){img.setAttribute('data-fallback','');img.referrerPolicy='no-referrer';img.src=f;}else img.remove();};
+function logoHtml(url,name,cls){var u=logoUrl(url);return '<span class="s8-logo-img '+(cls||'')+'" aria-hidden="true">'+esc(initials(name))+(u?'<img alt="" width="54" height="54" loading="lazy" decoding="async" referrerpolicy="origin" data-fallback="'+esc(logoFallback(u))+'" src="'+esc(u)+'" onerror="s8LogoError(this)">':'')+'</span>';}
+var FLAGS=[[/indonesia|liga 1/i,'id','Indonesia'],[/premier league|england|fa cup|efl/i,'gb-eng','England'],[/scotland|scottish/i,'gb-sct','Scotland'],[/wales|welsh/i,'gb-wls','Wales'],[/la liga|spain|spanish|copa del rey/i,'es','Spain'],[/serie a|italy|italian|coppa italia/i,'it','Italy'],[/bundesliga|germany|german/i,'de','Germany'],[/ligue 1|france|french/i,'fr','France'],[/netherlands|eredivisie|dutch/i,'nl','Netherlands'],[/portugal|primeira/i,'pt','Portugal'],[/champions league|europa league|conference league|uefa/i,'eu','Europe'],[/thailand|thai league/i,'th','Thailand'],[/vietnam/i,'vn','Vietnam'],[/malaysia/i,'my','Malaysia'],[/singapore/i,'sg','Singapore'],[/japan|j1|j2/i,'jp','Japan'],[/korea/i,'kr','Korea'],[/china|chinese/i,'cn','China'],[/australia|a-league/i,'au','Australia'],[/brazil|brasileir/i,'br','Brazil'],[/argentina/i,'ar','Argentina'],[/mexico|liga mx/i,'mx','Mexico'],[/usa|mls|united states/i,'us','USA'],[/turkey|turkish|super lig/i,'tr','Turkey'],[/belgium|belgian/i,'be','Belgium'],[/switzerland|swiss/i,'ch','Switzerland'],[/austria/i,'at','Austria'],[/denmark|danish/i,'dk','Denmark'],[/norway|norwegian/i,'no','Norway'],[/sweden|swedish/i,'se','Sweden'],[/poland|polish/i,'pl','Poland'],[/greece|greek/i,'gr','Greece'],[/croatia/i,'hr','Croatia'],[/czech/i,'cz','Czechia'],[/romania/i,'ro','Romania'],[/russia/i,'ru','Russia'],[/ukraine/i,'ua','Ukraine'],[/india/i,'in','India'],[/saudi/i,'sa','Saudi Arabia'],[/qatar/i,'qa','Qatar'],[/egypt/i,'eg','Egypt'],[/morocco/i,'ma','Morocco'],[/south africa/i,'za','South Africa'],[/cambodia/i,'kh','Cambodia'],[/myanmar/i,'mm','Myanmar'],[/philippines/i,'ph','Philippines'],[/hong kong/i,'hk','Hong Kong'],[/taiwan/i,'tw','Taiwan']];
+function flagHtml(league){var n=String(league||'');for(var i=0;i<FLAGS.length;i++){if(FLAGS[i][0].test(n)){var c=FLAGS[i][1];return '<img class="s8-flag" src="https://flagcdn.com/w40/'+c+'.png" srcset="https://flagcdn.com/w80/'+c+'.png 2x" width="20" height="15" loading="lazy" decoding="async" alt="'+FLAGS[i][2]+' flag" onerror="this.outerHTML=\'<span class=&quot;s8-flag-code&quot;>'+c.toUpperCase()+'</span>\'">';}}return '';}
 function localToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function tzOffset(){return -new Date().getTimezoneOffset()/60;}
 function tzName(){try{var p=new Intl.DateTimeFormat('en',{timeZoneName:'short'}).formatToParts(new Date());for(var i=0;i<p.length;i++)if(p[i].type==='timeZoneName')return p[i].value;}catch(e){}return 'local time';}
@@ -23,9 +27,11 @@ function fmtDateLabel(ymd){var p=ymd.split('-');return new Intl.DateTimeFormat('
 function fmtTime(ms){return new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(ms));}
 function fmtDay(ms){return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'}).format(new Date(ms));}
 function isLive(m){return m.state===1||m.state===2||m.state===3;}
+function liveMinute(m){var st=m.startTime_t||m.matchTime_t;if(!st)return '';var el=Math.floor((Date.now()-st)/60000)+1;if(el<1)el=1;
+  if(m.state===1)return (el>45?'45+':el)+"'"; if(m.state===3){var m2=45+el;return (m2>90?'90+':m2)+"'";} return '';}
 function statusLabel(m){
-  if(m.state===1)return '1st Half'; if(m.state===2)return 'Half Time';
-  if(m.state===3)return '2nd Half'; if(m.state===-1)return 'FT';
+  if(m.state===1||m.state===3)return liveMinute(m)||'LIVE'; if(m.state===2)return 'HT';
+  if(m.state===-1)return 'FT';
   if(m.state===-11||m.state===-12||m.state===-14)return 'Postponed';
   return fmtTime(m.matchTime_t);
 }
@@ -189,7 +195,7 @@ function renderAll(){
     groups[k].items.push(m);});
   order.sort(function(a,b){return popularRank(groups[a].name)-popularRank(groups[b].name)||groups[a].items[0].matchTime_t-groups[b].items[0].matchTime_t;});
   box.innerHTML=order.map(function(k){var g=groups[k];
-    return '<section class="s8-league"><div class="s8-league-head">'+logoHtml(g.logo,g.name,'league')
+    return '<section class="s8-league"><div class="s8-league-head">'+flagHtml(g.name)+logoHtml(g.logo,g.name,'league')
       +'<h3>'+esc(g.name)+'</h3><span class="count">'+g.items.length+(g.items.length===1?' match':' matches')+'</span></div>'
       +g.items.map(matchRow).join('')+'</section>';}).join('');
 }
