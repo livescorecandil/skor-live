@@ -1,0 +1,2 @@
+# Tambahkan baris ads.txt AdSense Anda di sini bila domain ini dipasang iklan.
+# Contoh format: google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
