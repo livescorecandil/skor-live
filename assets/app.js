@@ -97,39 +97,8 @@ function loadSchedules(silent){
 }
 window.s8Reload=function(){loadSchedules(false);};
 
-/* Structured data: one ItemList (Carousel) per listing page, one SportsEvent per match page.
-   No offers/aggregateRating: Score808 sells no tickets and has no reviews, so those
-   optional fields stay empty rather than invented (non-critical Rich Results warnings). */
-function sportsEventLd(m,url,desc){
-  var venue=m.location||(m.homeName+' home ground');
-  var postponed=(m.state===-11||m.state===-12||m.state===-14);
-  return {'@type':'SportsEvent','@id':url+'#sportsevent',name:m.homeName+' vs '+m.awayName,sport:'Football',
-    description:desc||(m.homeName+' vs '+m.awayName+(m.leagueEn?' ('+m.leagueEn+')':'')+' live score, kick-off time, fixtures and result on Score808. Scores and match data only, no video.'),
-    image:'https://www.score808.eu.org/assets/og-score808.png',
-    startDate:new Date(m.matchTime_t).toISOString(),
-    endDate:new Date(m.matchTime_t+2*60*60*1000).toISOString(),
-    eventStatus:postponed?'https://schema.org/EventPostponed':'https://schema.org/EventScheduled',
-    eventAttendanceMode:'https://schema.org/OfflineEventAttendanceMode',
-    inLanguage:'en',url:url,
-    location:{'@type':'Place',name:venue,address:venue},
-    homeTeam:{'@type':'SportsTeam',name:m.homeName},awayTeam:{'@type':'SportsTeam',name:m.awayName},
-    performer:[{'@type':'SportsTeam',name:m.homeName},{'@type':'SportsTeam',name:m.awayName}],
-    organizer:m.leagueEn?{'@type':'Organization',name:m.leagueEn,
-      url:'https://skor.score808.eu.org/fixtures/?q='+encodeURIComponent(m.leagueEn)}
-      :{'@type':'Organization','@id':'https://skor.score808.eu.org/#organization',name:'Score808',url:'https://skor.score808.eu.org/'}};
-}
-function setEventsLd(id,name,list){
-  var old=document.getElementById(id);if(old)old.remove();
-  var items=(list||[]).filter(function(m){return m&&m.homeName&&m.awayName&&m.matchTime_t;}).slice(0,10);
-  if(!items.length)return;
-  var ld=document.createElement('script');ld.type='application/ld+json';ld.id=id;
-  ld.textContent=JSON.stringify({'@context':'https://schema.org','@type':'ItemList',
-    '@id':location.origin+location.pathname+'#itemlist',name:name,
-    itemListOrder:'https://schema.org/ItemListOrderAscending',numberOfItems:items.length,
-    itemListElement:items.map(function(m,i){return {'@type':'ListItem',position:i+1,
-      item:sportsEventLd(m,'https://skor.score808.eu.org/match/?id='+m.matchId)};})});
-  document.head.appendChild(ld);
-}
+/* Structured data: Article schema only, static in each page head.
+   No event-list injection (removed 2026-12-31 at owner request). */
 function loadFeatured(){
   var wrap=$('s8FeaturedWrap');if(!wrap)return;
   fetchTimeout(API+'/api/merge/schedules?d='+SITE_D+'&lang='+LANG+'&_t='+Date.now())
@@ -146,7 +115,6 @@ function loadFeatured(){
     }).join('');
     wrap.style.display='';
     if(document.body.getAttribute('data-page')==='home'){
-      setEventsLd('s8HomeEventsLd',"Today's featured football matches on Score808",list);
     }
   }).catch(function(){var f=$('s8Featured');if(f)f.innerHTML='<div class="s8-empty" style="flex:1">Featured matches could not be loaded.</div>';});
 }
@@ -186,7 +154,6 @@ function renderAll(){
   var list=filtered(),box=$('s8Matches');if(!box)return;
   if(page==='live-scores'||page==='fixtures'||page==='results'||page==='league'){
     var ldName=page==='live-scores'?'Live football matches on Score808':page==='fixtures'?'Upcoming football fixtures on Score808':page==='results'?'Football results on Score808':((document.body.getAttribute('data-league-q')||'League')+' matches on Score808');
-    setEventsLd('s8EventsLd',ldName,list);
   }
   if(!list.length){box.innerHTML='<div class="s8-empty">No matches match this filter on '+esc(fmtDateLabel(state.date))+'. Try another date or filter.</div>';return;}
   var groups={},order=[];
@@ -368,10 +335,6 @@ function renderMatchPage(){
     var canon='https://skor.score808.eu.org/match/?id='+dm.matchId;
     var link=document.querySelector('link[rel="canonical"]');if(link)link.setAttribute('href',canon);
     setMeta('og:url',canon,true);
-    var oldLd=document.getElementById('s8MatchEventLd');if(oldLd)oldLd.remove();
-    var ld=document.createElement('script');ld.type='application/ld+json';ld.id='s8MatchEventLd';
-    ld.textContent=JSON.stringify(Object.assign({'@context':'https://schema.org'},sportsEventLd(dm,canon,desc)));
-    document.head.appendChild(ld);
     var score=dm.state===0?'vs':(dm.homeScore+' - '+dm.awayScore);
     var meta=fmtDay(dm.matchTime_t)+' • '+fmtTime(dm.matchTime_t)+' '+tzName()+' • '+statusLabel(dm);
     if(dm.location)meta+='<br>Venue: '+esc(dm.location);
